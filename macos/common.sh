@@ -197,7 +197,7 @@ qq_wait_cdp() {
   deadline=$(( $(date +%s) + timeout ))
   until [ "$(date +%s)" -ge "$deadline" ]; do
     body="$(curl -s --max-time 2 "http://127.0.0.1:$port/json/list" 2>/dev/null || true)"
-    if printf '%s' "$body" | grep -q '"type":"page"'; then
+    if printf '%s' "$body" | grep -Eq '"type"[[:space:]]*:[[:space:]]*"page"'; then
       return 0
     fi
     sleep 0.4
