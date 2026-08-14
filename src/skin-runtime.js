@@ -1225,9 +1225,10 @@
   const findLayout = () => {
     const rootHost = document.getElementById('root');
     const aside = document.querySelector('aside.app-shell-left-panel') || document.querySelector('aside');
-    // 只把 main.main-surface 视为真实会话主区（与验收的 hasMainSurface 一致）。
-    // 空首页普通 <main> 不算，从而走空首页外框渲染而不会误要求 main-title/composer。
-    const main = document.querySelector('main.main-surface');
+    // 用 main.main-surface（优先）或普通 <main> 定位 workspace 几何结构。
+    // hasRealMain 单独表示是否存在真实会话主区，避免空首页被误判为有会话。
+    const main = document.querySelector('main.main-surface') || document.querySelector('main');
+    const hasRealMain = Boolean(document.querySelector('main.main-surface'));
     // 空首页（无对话）可能没有 main.main-surface；此时仍可基于 #root + 侧栏
     // 构建皮肤外框，中间会话区与输入框留空。
     if (!rootHost || !aside) return null;
@@ -1243,18 +1244,19 @@
       while (main && workspace && !workspace.contains(main)) workspace = workspace.parentElement;
     }
     if (!workspace) return null;
-    const topbar = main ? (
+    const topbar = document.querySelector('[data-qq2007-synthetic-topbar="true"]') || (main ? (
       Array.from(root.children).find((child) => (
         child !== workspace && child.classList?.contains('app-header-tint') && !child.contains(main)
       )) || Array.from(root.querySelectorAll('.app-header-tint')).find((candidate) => (
         !candidate.contains(main) && !main.contains(candidate)
       ))
-    ) : null;
-    return { root, workspace, topbar, aside, main };
+    ) : null) || null;
+    return { root, workspace, topbar, aside, main, hasRealMain };
   };
 
   const removeNormalThemeArtifacts = () => {
     for (const id of ['qq2007-window-title', 'qq2007-toolbar', 'qq2007-left-header', 'qq2007-left-profile', 'qq2007-main-title', 'qq2007-right-panel', 'qq2007-composer-chrome', 'qq2007-statusbar', 'qq2007-toast', 'qq2007-left-chat-shortcut', 'qq2007-home-welcome']) byId(id)?.remove();
+    for (const node of document.querySelectorAll('[data-qq2007-synthetic-topbar="true"]')) node.remove();
     for (const node of document.querySelectorAll('.qq2007-native-nav-icon, .qq2007-folder-icon, .qq2007-home-card-badge, .qq2007-home-card-copy, .qq2007-message-action-icon, .qq2007-message-action-label')) node.remove();
     for (const node of document.querySelectorAll('[data-qq2007-shell-host], [data-qq2007-workspace-host], [data-qq2007-topbar-host], [data-qq2007-nav], [data-qq2007-native-nav-paint-host], [data-qq2007-native-nav-glyph], [data-qq2007-folder-row], [data-qq2007-section-heading], [data-qq2007-native-aside-header], [data-qq2007-native-search], [data-qq2007-native-profile-footer], [data-qq2007-native-profile-host], [data-qq2007-native-profile-paint-host], [data-qq2007-native-profile-trigger], [data-qq2007-native-model-trigger], [data-qq2007-native-send-trigger], [data-qq2007-home-suggestions], [data-qq2007-home-prompt], [data-qq2007-home-card], [data-qq2007-home-native-card-body], [data-qq2007-message-action], [data-qq2007-message-actions], [data-qq2007-message-time], [data-qq2007-message-native-icon], pre[data-qq2007-code-language]')) {
       for (const attribute of Array.from(node.attributes)) {
@@ -1422,7 +1424,7 @@
     }
     const mainHeader = layout.main?.querySelector('header.app-header-tint');
     if (mainHeader && !byId('qq2007-main-title')) mainHeader.appendChild(makeMainTitle());
-    if (layout.main) syncMainTitleFrame();
+    if (layout.hasRealMain) syncMainTitleFrame();
     let right = byId('qq2007-right-panel');
     if (!right) right = makeRightPanel();
     if (right.parentElement !== layout.workspace) layout.workspace.appendChild(right);
@@ -1440,8 +1442,8 @@
       composer.appendChild(composerChrome);
     }
     decorateHomeSurface();
-    if (layout.main) decorateMessageContent();
-    if (layout.main) syncMainTitleFrame();
+    if (layout.hasRealMain) decorateMessageContent();
+    if (layout.hasRealMain) syncMainTitleFrame();
     if (!byId('qq2007-toast')) (document.body || document.documentElement).appendChild(makeToast());
     // 空首页没有 main/composer 时，不要求 main-title 与 composer-chrome。
     return Boolean(
@@ -1452,7 +1454,7 @@
       && byId('qq2007-right-panel')
       && byId('qq2007-statusbar')
       && byId('qq2007-toast')
-      && (layout.main ? (byId('qq2007-main-title') && byId('qq2007-composer-chrome')) : true)
+      && (layout.hasRealMain ? (byId('qq2007-main-title') && byId('qq2007-composer-chrome')) : true)
     );
   };
 
@@ -1496,6 +1498,7 @@
       'qq2007-right-panel', 'qq2007-composer-chrome', 'qq2007-statusbar', 'qq2007-toast',
       'qq2007-left-chat-shortcut', 'qq2007-home-welcome', STYLE_ID,
     ]) byId(id)?.remove();
+    for (const node of document.querySelectorAll('[data-qq2007-synthetic-topbar="true"]')) node.remove();
     for (const node of document.querySelectorAll('.qq2007-native-nav-icon, .qq2007-folder-icon, .qq2007-home-card-badge, .qq2007-home-card-copy')) node.remove();
     for (const node of document.querySelectorAll('[data-qq2007-shell-host], [data-qq2007-workspace-host], [data-qq2007-topbar-host], [data-qq2007-nav], [data-qq2007-native-nav-paint-host], [data-qq2007-native-nav-glyph], [data-qq2007-folder-row], [data-qq2007-section-heading], [data-qq2007-native-aside-header], [data-qq2007-native-search], [data-qq2007-native-profile-footer], [data-qq2007-native-profile-host], [data-qq2007-native-profile-paint-host], [data-qq2007-native-profile-trigger], [data-qq2007-native-model-trigger], [data-qq2007-native-send-trigger], [data-qq2007-home-suggestions], [data-qq2007-home-prompt], [data-qq2007-home-card], [data-qq2007-home-native-card-body], pre[data-qq2007-code-language]')) {
       delete node.dataset.qq2007ShellHost;
