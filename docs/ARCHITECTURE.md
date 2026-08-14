@@ -26,6 +26,13 @@ flowchart LR
 - `Restore-Codex.ps1`：安全停止主题相关进程、清理已校验 Junction、恢复官方启动。
 - `Common.ps1`：路径包含关系、进程身份、端口、包发现、状态读写等公共安全逻辑。
 
+### `macos/`
+
+- `common.sh`：应用发现、进程身份、端口、Profile 符号链接、状态读写等公共安全逻辑。
+- `start.sh`：验证官方应用、启动回环 CDP、等待原生 DOM、拉起 watcher 并执行验收。
+- `restore.sh`：安全停止主题相关进程、清理已校验符号链接、恢复正常启动。
+- `install.sh`：复制白名单文件到用户状态目录并创建桌面启动入口。
+
 ### `src/`
 
 - `injector.mjs`：实现 CDP 客户端、资产内嵌、apply/remove/verify/inspect/screenshot/watch 命令。

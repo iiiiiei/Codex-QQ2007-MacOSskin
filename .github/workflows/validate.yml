@@ -22,3 +22,30 @@ jobs:
       - name: Validate package
         shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-Package.ps1
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate bash scripts
+        shell: bash
+        run: |
+          set -e
+          for f in macos/*.sh; do
+            bash -n "$f"
+            test -x "$f" || { echo "$f is not executable"; exit 1; }
+          done
+
+      - name: Validate JavaScript syntax
+        shell: bash
+        run: |
+          set -e
+          node --check src/injector.mjs
+          node --check src/token-stats.mjs
+          node --check src/skin-runtime.js

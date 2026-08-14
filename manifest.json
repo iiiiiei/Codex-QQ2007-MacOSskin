@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "codex-2007",
   "name": "Codex 2007",
-  "version": "1.2.0",
-  "platform": "windows",
+  "version": "1.3.0",
+  "platform": "cross-platform",
   "host": "OpenAI.Codex",
   "minimumNodeMajor": 22,
   "entrypoints": {
@@ -11,6 +11,22 @@
     "start": "windows/Start-Codex-2007.ps1",
     "restore": "windows/Restore-Codex.ps1",
     "injector": "src/injector.mjs"
+  },
+  "platforms": {
+    "windows": {
+      "install": "windows/Install-Codex-2007.ps1",
+      "start": "windows/Start-Codex-2007.ps1",
+      "restore": "windows/Restore-Codex.ps1",
+      "shell": "powershell",
+      "minimumShell": "5.1"
+    },
+    "macos": {
+      "install": "macos/install.sh",
+      "start": "macos/start.sh",
+      "restore": "macos/restore.sh",
+      "shell": "bash",
+      "minimumShell": "3.2"
+    }
   },
   "network": {
     "externalRequests": false,

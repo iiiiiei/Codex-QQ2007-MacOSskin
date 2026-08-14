@@ -1,10 +1,10 @@
 <p align="center">
-  <img src="assets/readme/hero.svg" alt="Codex 2007：Windows Codex 的 QQ2007 怀旧视觉层" width="1200">
+  <img src="assets/readme/hero.svg" alt="Codex 2007：Codex 的 QQ2007 怀旧视觉层" width="1200">
 </p>
 
 <p align="center"><strong>保留 Codex 原生交互，把熟悉的蓝色窗口、好友面板和状态栏带回来。</strong></p>
 
-<p align="center">Windows 10/11 · Node.js 22+ · 本机注入 · 可验证恢复</p>
+<p align="center">Windows 10/11 · macOS · Node.js 22+ · 本机注入 · 可验证恢复</p>
 
 > [!IMPORTANT]
 > Codex 2007 是非官方视觉项目，与腾讯、QQ、OpenAI 均无隶属、授权或背书关系。`QQ`、`Codex` 及相关标识属于各自权利人；代码采用 MIT 许可证，第三方图标不在 MIT 授权范围内。
@@ -19,7 +19,7 @@
 
 <p align="center"><sub>Codex 小蓝敲键盘 · QQ Retro 挥手并眨眼</sub></p>
 
-Codex 2007 是面向 Windows Codex 桌面应用的 QQ2007 怀旧视觉层。它不替换官方应用，而是在你主动从主题快捷方式启动时，把原生界面映射为经典蓝色标题栏、工具栏、任务列表、好友形象栏和底部状态栏。
+Codex 2007 是面向 Codex 桌面应用（Windows 与 macOS）的 QQ2007 怀旧视觉层。它不替换官方应用，而是在你主动从主题快捷方式启动时，把原生界面映射为经典蓝色标题栏、工具栏、任务列表、好友形象栏和底部状态栏。
 
 | 你会得到 | 项目如何保证 |
 | --- | --- |
@@ -30,7 +30,7 @@ Codex 2007 是面向 Windows Codex 桌面应用的 QQ2007 怀旧视觉层。它�
 
 ## 它与普通皮肤的区别
 
-- **不修改官方包**：不改 `WindowsApps`、`app.asar`、应用签名、聊天数据库或 `.codex/config.toml`。
+- **不修改官方包**：不改 `WindowsApps`、Codex `.app` 包、`app.asar`、应用签名、聊天数据库或 `.codex/config.toml`。
 - **不伪造核心交互**：可见 QQ 控件负责呈现，关键点击最终仍命中 Codex 原生按钮。
 - **不读取聊天正文**：Token 统计只提取本机会话中的累计数值，不保存或上传正文。
 - **不掩盖失败**：原生 DOM 或关键控件不匹配时，启动器返回非零退出码，而不是报告伪成功。
@@ -70,6 +70,19 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Restore-Codex.
 ```
 
 `-ExecutionPolicy Bypass` 仅作用于这一次 PowerShell 进程，不会修改系统执行策略。完整步骤见 [安装文档](docs/INSTALLATION.md)。
+
+### macOS
+
+准备好 macOS、官方 Codex 桌面应用和 Node.js 22+，然后在终端运行：
+
+```bash
+git clone https://github.com/LeemanCheung/Codex-QQ2007-Skin.git
+cd Codex-QQ2007-Skin
+chmod +x macos/*.sh
+./macos/install.sh
+```
+
+安装完成后，桌面会出现 **Codex 2007.command** 与 **恢复原版 Codex.command**。直接启动官方 Codex 不会应用皮肤。只安装不重启用 `./macos/install.sh --no-launch`；恢复官方外观用 `./macos/restore.sh`。
 
 ## 兼容性与安全边界
 

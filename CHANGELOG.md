@@ -4,6 +4,23 @@ All notable changes are documented here. The format follows [Keep a Changelog](h
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-08-14
+
+### Added
+
+- 新增 macOS 平台支持：`macos/` 目录提供 `common.sh`、`start.sh`、`restore.sh`、`install.sh`，完整镜像 Windows 版的启动、注入、验收与安全恢复流程。
+- macOS 安装器在桌面创建 `Codex 2007.command` 与 `恢复原版 Codex.command` 启动入口，并把白名单文件复制到 `~/Library/Application Support/Codex2007/packages/1.3.0`。
+- 注入器支持通过 `CODEX_2007_MAIN_URL` / `CODEX_2007_EXTRA_MAIN_URLS` 环境变量覆盖或追加渲染器主页面 URL，适配 macOS Chromium 渲染器的地址差异。
+- 皮肤在 macOS 上为左上角红绿灯窗控预留标题栏左侧安全区（`data-qq2007-platform="mac"`），Windows 仍沿用右上角安全区逻辑。
+
+### Changed
+
+- 版本号升至 `1.3.0`；`manifest.json` 新增 `platforms` 字段描述 Windows 与 macOS 入口。
+
+### Fixed
+
+- 无。
+
 ## [1.2.0] - 2026-07-22
 
 ### Fixed

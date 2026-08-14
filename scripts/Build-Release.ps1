@@ -53,6 +53,7 @@ $files = @(
     'src/injector.mjs', 'src/token-stats.mjs', 'src/skin-runtime.js', 'src/skin.css',
     'windows/Common.ps1', 'windows/Start-Codex-2007.ps1',
     'windows/Restore-Codex.ps1', 'windows/Install-Codex-2007.ps1',
+    'macos/common.sh', 'macos/start.sh', 'macos/restore.sh', 'macos/install.sh',
     'assets/codex2007-title-bg.png', 'assets/codex2007-toolbar-bg.png',
     'assets/codex2007-panel-header-bg.png', 'assets/codex2007-status-bg.png',
     'assets/codex2007-penguin.png',

@@ -23,7 +23,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Install-Codex-
 安装器会把运行必需文件复制到：
 
 ```text
-%LOCALAPPDATA%\Codex2007\packages\1.2.0
+%LOCALAPPDATA%\Codex2007\packages\1.3.0
 ```
 
 并在桌面、开始菜单创建“Codex 2007”和“恢复原版 Codex”。产品名称、安装目录、脚本入口与界面标题均使用 Codex 2007 命名。
@@ -68,6 +68,34 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\windows\Restore-Codex.
 ```
 
 恢复脚本会校验状态文件、进程命令行、注入器路径和 Junction 目标后再停止主题进程并重启官方应用。它不会删除 Codex 数据，也不会修改 `.codex/config.toml`。
+
+## macOS 安装
+
+macOS 版本使用 `bash` 脚本，入口位于 `macos/`，逻辑与 Windows 版一致，仅平台差异不同：
+
+- 应用从 `/Applications/Codex.app`（或 `ChatGPT.app`）发现，可执行文件为 `Contents/MacOS/Codex`；
+- 通过 `--remote-debugging-address=127.0.0.1` 与 `--remote-debugging-port` 暴露回环 CDP 端口；
+- 用指向 `~/Library/Application Support/Codex` 的**符号链接**（对应 Windows 的 Junction）隔离用户数据目录；
+- 在桌面创建 `Codex 2007.command` 与 `恢复原版 Codex.command` 启动入口。
+
+```bash
+chmod +x macos/*.sh
+./macos/install.sh          # 安装并立即以主题启动
+./macos/install.sh --no-launch   # 仅安装
+./macos/start.sh            # 以后从启动入口或直接运行
+./macos/restore.sh          # 恢复官方外观并关闭主题调试接口
+```
+
+状态与运行目录位于：
+
+```text
+~/Library/Application Support/Codex2007/packages/1.3.0
+```
+
+恢复脚本会校验状态文件、注入器路径、watcher 命令行和符号链接目标后再停止主题进程并正常重启官方应用；不会删除 Codex 数据，也不会修改 `.codex/config.toml`。
+
+> [!NOTE]
+> macOS 的 Codex DOM 与 Windows 版高度相似，但并非公开稳定 API。若渲染器主页面 URL 不是 `app://-/index.html`，可通过环境变量 `CODEX_2007_MAIN_URL` 覆盖；多个候选地址可用逗号分隔的 `CODEX_2007_EXTRA_MAIN_URLS` 指定。首次使用请在真实 Mac 上执行完整验收（见 [VERIFICATION.md](VERIFICATION.md)）。
 
 ## PowerShell 执行策略说明
 

@@ -5,7 +5,15 @@ import { fileURLToPath } from 'node:url';
 import { collectTokenStats } from './token-stats.mjs';
 
 const VERSION = '1.0.0';
-const MAIN_URL = 'app://-/index.html';
+// 渲染器主页面 URL。Windows 固定为 app://-/index.html；macOS 的 Chromium
+// 渲染器可能使用相同或不同地址，可通过 CODEX_2007_MAIN_URL 覆盖，并用
+// CODEX_2007_EXTRA_MAIN_URLS（逗号分隔）追加候选地址。
+const MAIN_URL = process.env.CODEX_2007_MAIN_URL || 'app://-/index.html';
+const EXTRA_MAIN_URLS = (process.env.CODEX_2007_EXTRA_MAIN_URLS || '')
+  .split(',')
+  .map((value) => value.trim())
+  .filter(Boolean);
+const ACCEPTED_MAIN_URLS = new Set([MAIN_URL, ...EXTRA_MAIN_URLS]);
 const LOOPBACK_NAMES = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const COMMANDS = new Set(['apply', 'remove', 'verify', 'inspect', 'screenshot', 'watch']);
 const SCRIPT_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
@@ -47,7 +55,7 @@ function parseArguments(argv) {
 }
 
 function validateTarget(target, port) {
-  if (target?.type !== 'page' || target.url !== MAIN_URL) return null;
+  if (target?.type !== 'page' || !ACCEPTED_MAIN_URLS.has(target.url)) return null;
   let websocket;
   try {
     websocket = new URL(target.webSocketDebuggerUrl);
@@ -535,8 +543,14 @@ const verifyExpression = `(() => {
   ) || 137;
   const duplicateWindowControlGlyphsAbsent = decorativeWindowControlsAbsent
     && !document.querySelector('.qq2007-retro-caption-underlay');
-  const nativeWindowControlsReady = duplicateWindowControlGlyphsAbsent
-    && nativeWindowControlsSafeInset >= 96;
+  // macOS 的红绿灯窗控位于左上角，且位于原生标题栏区域，页面 DOM 无法读取
+  // 右侧安全区 token。因此 macOS 只要求不绘制重复的装饰性窗控，不再校验右侧
+  // 安全区宽度；Windows 仍沿用右侧安全区校验。
+  const effectivePlatform = (navigator.platform || navigator.userAgent || '');
+  const isMacPlatform = /Mac|iPhone|iPad|iPod/i.test(effectivePlatform);
+  const nativeWindowControlsReady = isMacPlatform
+    ? duplicateWindowControlGlyphsAbsent
+    : (duplicateWindowControlGlyphsAbsent && nativeWindowControlsSafeInset >= 96);
   const homeSuggestions = document.querySelector('[data-qq2007-home-suggestions="true"]');
   const homePrompt = document.querySelector('[data-qq2007-home-prompt="true"]');
   const homeSurfaceDetected = Boolean(homeSuggestions || homePrompt);

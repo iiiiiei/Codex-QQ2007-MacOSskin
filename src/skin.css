@@ -57,6 +57,11 @@ html.codex-2007 [data-qq2007-topbar-host="true"] > :not(#qq2007-window-title) {
   z-index: 4;
 }
 
+/* macOS 的红绿灯窗控位于左上角，标题栏需在左侧预留安全区；Windows 保持右侧。 */
+html.codex-2007[data-qq2007-platform="mac"] #qq2007-window-title {
+  padding: 0 8px 0 calc(var(--qq2007-traffic-lights-safe-left, 80px) + 8px);
+}
+
 .qq2007-title-identity {
   align-items: center;
   display: flex;

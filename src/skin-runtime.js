@@ -1522,6 +1522,7 @@
     state.textRenames.clear();
     state.attributeRenames.clear();
     document.documentElement.classList.remove('codex-2007');
+    document.documentElement.removeAttribute('data-qq2007-platform');
     for (const property of ['--qq2007-title-bg', '--qq2007-toolbar-bg', '--qq2007-panel-header-bg', '--qq2007-status-bg', '--qq2007-send-bg', '--qq2007-folder-bg']) {
       document.documentElement.style.removeProperty(property);
     }
@@ -1537,6 +1538,10 @@
 
   installStyle();
   setAssetVariables();
+  // macOS 的红绿灯窗控位于左上角，Windows 位于右上角。运行时在 <html> 上
+  // 标记平台，CSS 据此为 macOS 在标题栏左侧预留安全区，Windows 保持右侧逻辑。
+  const qqPlatform = /Mac|iPhone|iPad|iPod/i.test((navigator.platform || navigator.userAgent || '')) ? 'mac' : 'windows';
+  document.documentElement.dataset.qq2007Platform = qqPlatform;
   const settingsAtStartup = isSettingsSurface();
   document.documentElement.classList.add('codex-2007');
   if (settingsAtStartup) activateSettingsTheme();
