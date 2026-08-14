@@ -45,6 +45,12 @@
     reconcileWindowStart: 0,
     reconcileTickCount: 0,
     loopCooldownUntil: 0,
+    debug: {
+      layoutMode: null,
+      lastFailReason: null,
+      reconcileCount: 0,
+      recentSkinRemovals: [],
+    },
   };
   window[STATE_KEY] = state;
 
@@ -1213,7 +1219,9 @@
     // Native approval cards update their own content while awaiting a decision.
     // Do not touch their ancestor tree or force a layout refresh mid-interaction.
     if (hasNativeApprovalSurface()) return;
-    decorateNativeSidebar();
+    // 空首页（无 composer）皮肤走 fixed 覆盖层，不向原生 aside 注入导航图标，
+    // 避免 React 清掉皮肤节点造成闪烁。
+    if (findComposer()) decorateNativeSidebar();
     syncNativeOutputOverlay();
     syncMainTitleFrame();
     const sessionTitle = readSessionTitle();
@@ -1448,10 +1456,16 @@
   };
   const ensureLayout = () => {
     const layout = findLayout();
-    if (!layout) return false;
-    // 空首页（无对话）：不向原生布局插入元素，改用固定定位覆盖层浮在内容之上，
-    // 从根因上避免原生重排导致的闪烁。原生树保持不动。
-    if (!layout.hasRealMain) return ensureOverlayChrome();
+    if (!layout) {
+      state.debug.lastFailReason = 'no-layout';
+      return false;
+    }
+    // 空首页（无会话输入框）即使存在 main.main-surface，也统一用 fixed 覆盖层：
+    // 皮肤元素完全不插入原生布局，原生 React 重渲染不会把它们清掉，从根因上杜绝
+    // “被清掉又重建”造成的闪烁。原生树保持不动。
+    const emptyHome = !findComposer();
+    state.debug.layoutMode = emptyHome ? 'overlay' : 'normal';
+    if (emptyHome) return ensureOverlayChrome();
     layout.root.dataset.qq2007ShellHost = 'true';
     layout.workspace.dataset.qq2007WorkspaceHost = 'true';
     // 空首页没有原生 topbar，创建一个合成标题栏宿主，避免皮肤无处挂载。
@@ -1543,10 +1557,17 @@
       document.documentElement.classList.add('codex-2007');
     }
     ensureLayout();
-    decorateHomeSurface();
-    decorateMessageContent();
-    renameTextNodes();
-    renameAttributes();
+    // 空首页（无 composer）走 fixed 覆盖层，皮肤不插原生布局；此时跳过所有会改动
+    // 原生树的装饰（任务卡/消息操作/导航注入/文本重命名），只维护 overlay 与文本，
+    // 避免皮肤被 React 清掉又重建。
+    const emptyHome = !findComposer();
+    state.debug.reconcileCount += 1;
+    if (!emptyHome) {
+      decorateHomeSurface();
+      decorateMessageContent();
+      renameTextNodes();
+      renameAttributes();
+    }
     updateBalance();
     updateTokenLevel();
     updateAgentState();

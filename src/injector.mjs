@@ -822,6 +822,7 @@ const verifyExpression = `(() => {
   return {
     pass,
     failures,
+    debug: state?.debug ?? null,
     geometry: {
       titlebar: geometryBlank(nodes.titlebar),
       toolbar: geometryBlank(nodes.toolbar),
