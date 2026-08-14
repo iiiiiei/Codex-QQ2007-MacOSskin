@@ -19,7 +19,7 @@ if [ -z "$STATE_JSON" ]; then
   exit 0
 fi
 
-EXPECTED_INJECTOR="$PACKAGE_ROOT/src/injector.mjs"
+EXPECTED_INJECTOR="$PACKAGE_ROOT/macos/injector.mjs"
 STATE_INJECTOR="$(qq_state_field "$STATE_JSON" injectorPath)"
 STATE_NODE="$(qq_state_field "$STATE_JSON" nodePath)"
 STATE_PORT="$(qq_state_field "$STATE_JSON" port)"

@@ -67,9 +67,7 @@ copy_dir assets \
   qq-level-sun.png qq-level-crown.png \
   QQ_LEVEL_ICON_SOURCE.md
 
-copy_dir src injector.mjs token-stats.mjs skin-runtime.js skin.css
-
-copy_dir macos common.sh start.sh restore.sh install.sh
+copy_dir macos common.sh start.sh restore.sh install.sh injector.mjs runtime.js skin.css
 
 copy_dir docs \
   INSTALLATION.md USAGE.md ARCHITECTURE.md \
