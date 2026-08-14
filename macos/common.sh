@@ -215,7 +215,9 @@ qq_dom_ready() {
     try { d = JSON.parse(fs.readFileSync(process.argv[1], "utf8")); }
     catch { process.exit(1); }
     const s = d.selectors || {};
-    const ok = (s.root >= 1 && s.leftPanel >= 1 && s.mainSurface >= 1 && s.composer >= 1);
+    // 空首页（无对话）没有 main.main-surface 与输入框，但仍有 #root 与左侧栏。
+    // 只要求根与侧栏存在即可进入皮肤流程，主会话区由运行时按需容错。
+    const ok = (s.root >= 1 && s.leftPanel >= 1);
     process.exit(ok ? 0 : 1);
   ' "$file"
 }

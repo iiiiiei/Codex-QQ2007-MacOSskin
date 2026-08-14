@@ -294,6 +294,8 @@ const verifyExpression = `(() => {
   };
   const state = window.__CODEX_2007_STATE__;
   const composer = document.querySelector('.composer-surface-chrome');
+  // 空首页（无对话）没有 main.main-surface 与输入框，皮肤仍可渲染外框。
+  const hasMainSurface = Boolean(document.querySelector('main.main-surface'));
   const nativeProfileTrigger = document.querySelector('[data-qq2007-native-profile-trigger="true"]');
   const nativeModelTrigger = document.querySelector('[data-qq2007-native-model-trigger="true"]');
   const nativeSendTrigger = document.querySelector('[data-qq2007-native-send-trigger="true"]');
@@ -389,12 +391,14 @@ const verifyExpression = `(() => {
     const target = document.elementFromPoint(rect.left + (rect.width / 2), rect.top + (rect.height / 2));
     return Boolean(target?.closest?.('[data-qq2007-native-send-trigger="true"]'));
   })();
-  const nativeShellIntact = Boolean(
+  const nativeShellIntact = hasMainSurface ? Boolean(
     document.querySelector('aside.app-shell-left-panel')
     && document.querySelector('main.main-surface')
     && composer
     && composer.querySelector('textarea, [contenteditable="true"]')
-  );
+  )
+  // 空首页没有主会话区；只要原生侧栏仍在即视为原生结构完整。
+  : Boolean(document.querySelector('aside.app-shell-left-panel'));
   const settingsRowsDecorated = settingsRows.length > 0
     && settingsRows.every((row) => row.dataset.qq2007SettingsRow === 'true');
   const settingsThemeApplied = document.documentElement.classList.contains('codex-2007')
@@ -698,10 +702,34 @@ const verifyExpression = `(() => {
       && rectangle.right <= conversationRect.right + 2
       && rectangle.width <= conversationRect.width + 4;
   });
+  // 空首页（无对话）验收：只要求皮肤外框（标题栏/工具栏/左侧头像/右侧好友栏/
+  // 状态栏）渲染、原生侧栏仍在，不要求会话区与输入框相关控件。
+  const emptyHomeReady = Boolean(
+    document.documentElement.classList.contains('codex-2007')
+    && state
+    && nodes.titlebar?.visible
+    && nodes.toolbar?.visible
+    && nodes.leftHeader?.visible
+    && nodes.leftProfile?.visible
+    && nodes.leftUser?.visible
+    && nodes.statusbar?.visible
+    && (!wideEnoughForRightPanel || nodes.rightPanel?.visible)
+    && nodes.titlebar.rect.height >= 40
+    && nodes.titlebar.rect.height <= 42
+    && nodes.toolbar.rect.height === 54
+    && nodes.statusbar.rect.height === 32
+    && toolbarActions.length === 6
+    && document.querySelector('aside.app-shell-left-panel')
+    && nativeWindowControlsReady
+    && document.documentElement.scrollWidth <= innerWidth + 2
+    && nativeAppIntact
+    && authenticLevelIconsReady
+  );
   const pass = Boolean(
     state
     && (settingsSurface ? (settingsMenuIntact && settingsThemeApplied && settingsChromeReady) : (
-      document.documentElement.classList.contains('codex-2007')
+      hasMainSurface ? (
+        document.documentElement.classList.contains('codex-2007')
     && state
     && nodes.titlebar?.visible
     && nodes.toolbar?.visible
@@ -741,6 +769,7 @@ const verifyExpression = `(() => {
     && mainTitleAlignedWithConversationFrame
     && mainTitleRounded
     && (homeSurfaceDetected || mainTitleBottomAlignedWithConversation)
+      ) : emptyHomeReady
     ))
   );
   return {

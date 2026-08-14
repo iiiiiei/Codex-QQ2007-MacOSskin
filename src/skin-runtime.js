@@ -1226,22 +1226,29 @@
     const rootHost = document.getElementById('root');
     const aside = document.querySelector('aside.app-shell-left-panel') || document.querySelector('aside');
     const main = document.querySelector('main.main-surface') || document.querySelector('main');
-    if (!rootHost || !aside || !main) return null;
-    const root = Array.from(rootHost.children).find((child) => child.contains(aside) && child.contains(main))
-      || rootHost.firstElementChild;
+    // 空首页（无对话）可能没有 main.main-surface；此时仍可基于 #root + 侧栏
+    // 构建皮肤外框，中间会话区与输入框留空。
+    if (!rootHost || !aside) return null;
+    const root = (main
+      ? Array.from(rootHost.children).find((child) => child.contains(aside) && child.contains(main))
+      : null) || rootHost.firstElementChild;
     if (!root) return null;
-    let workspace = Array.from(root.children).find((child) => child.contains(aside) && child.contains(main));
+    let workspace = main
+      ? Array.from(root.children).find((child) => child.contains(aside) && child.contains(main))
+      : null;
     if (!workspace) {
       workspace = aside.parentElement;
-      while (workspace && !workspace.contains(main)) workspace = workspace.parentElement;
+      while (main && workspace && !workspace.contains(main)) workspace = workspace.parentElement;
     }
     if (!workspace) return null;
-    const topbar = Array.from(root.children).find((child) => (
-      child !== workspace && child.classList?.contains('app-header-tint') && !child.contains(main)
-    )) || Array.from(root.querySelectorAll('.app-header-tint')).find((candidate) => (
-      !candidate.contains(main) && !main.contains(candidate)
-    ));
-    return topbar ? { root, workspace, topbar, aside, main } : null;
+    const topbar = main ? (
+      Array.from(root.children).find((child) => (
+        child !== workspace && child.classList?.contains('app-header-tint') && !child.contains(main)
+      )) || Array.from(root.querySelectorAll('.app-header-tint')).find((candidate) => (
+        !candidate.contains(main) && !main.contains(candidate)
+      ))
+    ) : null;
+    return { root, workspace, topbar, aside, main };
   };
 
   const removeNormalThemeArtifacts = () => {
@@ -1386,6 +1393,14 @@
     if (!layout) return false;
     layout.root.dataset.qq2007ShellHost = 'true';
     layout.workspace.dataset.qq2007WorkspaceHost = 'true';
+    // 空首页没有原生 topbar，创建一个合成标题栏宿主，避免皮肤无处挂载。
+    let topbarHost = layout.topbar;
+    if (!topbarHost) {
+      topbarHost = create('div');
+      topbarHost.dataset.qq2007SyntheticTopbar = 'true';
+      layout.root.insertBefore(topbarHost, layout.workspace);
+      layout.topbar = topbarHost;
+    }
     layout.topbar.dataset.qq2007TopbarHost = 'true';
     if (!byId('qq2007-window-title')) layout.topbar.appendChild(makeWindowTitle());
     let toolbar = byId('qq2007-toolbar');
@@ -1403,9 +1418,9 @@
       leftProfile = makeLeftProfile();
       layout.aside.appendChild(leftProfile);
     }
-    const mainHeader = layout.main.querySelector('header.app-header-tint');
+    const mainHeader = layout.main?.querySelector('header.app-header-tint');
     if (mainHeader && !byId('qq2007-main-title')) mainHeader.appendChild(makeMainTitle());
-    syncMainTitleFrame();
+    if (layout.main) syncMainTitleFrame();
     let right = byId('qq2007-right-panel');
     if (!right) right = makeRightPanel();
     if (right.parentElement !== layout.workspace) layout.workspace.appendChild(right);
@@ -1423,19 +1438,19 @@
       composer.appendChild(composerChrome);
     }
     decorateHomeSurface();
-    decorateMessageContent();
-    syncMainTitleFrame();
+    if (layout.main) decorateMessageContent();
+    if (layout.main) syncMainTitleFrame();
     if (!byId('qq2007-toast')) (document.body || document.documentElement).appendChild(makeToast());
+    // 空首页没有 main/composer 时，不要求 main-title 与 composer-chrome。
     return Boolean(
       byId('qq2007-window-title')
       && byId('qq2007-toolbar')
       && byId('qq2007-left-header')
       && byId('qq2007-left-profile')
-      && byId('qq2007-main-title')
       && byId('qq2007-right-panel')
-      && byId('qq2007-composer-chrome')
       && byId('qq2007-statusbar')
       && byId('qq2007-toast')
+      && (layout.main ? (byId('qq2007-main-title') && byId('qq2007-composer-chrome')) : true)
     );
   };
 
