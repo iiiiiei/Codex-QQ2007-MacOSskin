@@ -716,8 +716,8 @@ const verifyExpression = `(() => {
     && (!wideEnoughForRightPanel || nodes.rightPanel?.visible)
     && nodes.titlebar.rect.height >= 40
     && nodes.titlebar.rect.height <= 42
-    && nodes.toolbar.rect.height === 54
-    && nodes.statusbar.rect.height === 32
+    && Math.abs(nodes.toolbar.rect.height - 54) <= 1
+    && Math.abs(nodes.statusbar.rect.height - 32) <= 1
     && toolbarActions.length === 6
     && document.querySelector('aside.app-shell-left-panel')
     && nativeWindowControlsReady
@@ -742,8 +742,8 @@ const verifyExpression = `(() => {
     && (!wideEnoughForRightPanel || nativeOutputOverlayActive || nodes.rightPanel?.visible)
     && nodes.titlebar.rect.height >= 40
     && nodes.titlebar.rect.height <= 42
-    && nodes.toolbar.rect.height === 54
-    && nodes.statusbar.rect.height === 32
+    && Math.abs(nodes.toolbar.rect.height - 54) <= 1
+    && Math.abs(nodes.statusbar.rect.height - 32) <= 1
     && toolbarActions.length === 6
     && /^Codex 2007\\s*-\\s*.+/.test(titleText)
     && !nativeMenuButtonsVisible
@@ -794,8 +794,8 @@ const verifyExpression = `(() => {
     noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth + 2,
     nativeWindowControlsReady,
     titlebarHeightClamped: Boolean(nodes.titlebar?.visible && nodes.titlebar.rect.height >= 40 && nodes.titlebar.rect.height <= 42),
-    toolbarHeightExact: Boolean(nodes.toolbar?.visible && nodes.toolbar.rect.height === 54),
-    statusbarHeightExact: Boolean(nodes.statusbar?.visible && nodes.statusbar.rect.height === 32),
+    toolbarHeightExact: Boolean(nodes.toolbar?.visible && Math.abs(nodes.toolbar.rect.height - 54) <= 1),
+    statusbarHeightExact: Boolean(nodes.statusbar?.visible && Math.abs(nodes.statusbar.rect.height - 32) <= 1),
   };
   const diagnosticSurface = settingsSurface
     ? { settingsMenuIntact, settingsThemeApplied, settingsChromeReady }
@@ -1120,6 +1120,9 @@ async function watch(options, bootstrap) {
   let firstEnablePending = options.enable;
   let lastError = null;
   let nextTokenRefresh = Date.now() + 60000;
+  // 整包重建会 teardown+rebuild，是闪烁的另一个来源。连续失败超过阈值才重建，
+  // 滤掉 subpixel 舍入/动画中间态等瞬时失败，避免每轮循环反复重建。
+  let consecutiveFailures = 0;
 
   const stop = () => {
     stopped = true;
@@ -1154,11 +1157,14 @@ async function watch(options, bootstrap) {
         else await writeJson(null, ready);
       } else {
         const verified = await active.session.evaluate(verifyExpression);
-        if ((!verified?.pass || !verified?.nativeAppIntact) && !verified?.visualContract?.nativeApprovalActive) {
+        const needsReapply = (!verified?.pass || !verified?.nativeAppIntact)
+          && !verified?.visualContract?.nativeApprovalActive;
+        if (needsReapply) {
           if (verified?.visualContract?.settingsSurface && verified?.version) {
             // Never run the full bootstrap over a live settings surface. React
             // may still be hydrating its category list, and teardown here can
             // erase the menu or navigate back to the previous task.
+            consecutiveFailures = 0;
             await active.session.evaluate(`(() => {
               const state = window.__CODEX_2007_STATE__;
               return state && typeof state.refreshSettingsTheme === 'function'
@@ -1166,12 +1172,20 @@ async function watch(options, bootstrap) {
                 : false;
             })()`);
           } else {
-            const why = Array.isArray(verified?.failures) && verified.failures.length
-              ? verified.failures.join(', ')
-              : 'no-failures-emitted';
-            process.stderr.write(`[codex-2007-watch] re-applying skin; verify failures: ${why}\n`);
-            await applyUntilReady(active.session, bootstrap);
+            // 只有连续多次失败才整包重建，避免瞬时失败（subpixel 舍入、动画中间态）
+            // 每 1200ms 触发一次 teardown+rebuild 造成的闪烁。
+            consecutiveFailures += 1;
+            if (consecutiveFailures >= 3) {
+              consecutiveFailures = 0;
+              const why = Array.isArray(verified?.failures) && verified.failures.length
+                ? verified.failures.join(', ')
+                : 'no-failures-emitted';
+              process.stderr.write(`[codex-2007-watch] re-applying skin; verify failures: ${why}\n`);
+              await applyUntilReady(active.session, bootstrap);
+            }
           }
+        } else {
+          consecutiveFailures = 0;
         }
       }
       if (active && Date.now() >= nextTokenRefresh) {
