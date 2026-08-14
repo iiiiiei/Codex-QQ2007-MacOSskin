@@ -772,8 +772,62 @@ const verifyExpression = `(() => {
       ) : emptyHomeReady
     ))
   );
+  // 诊断：列出具体失败的验收项，便于确认 watcher 是否因像素级判定而反复重建，
+  // 以及空首页哪一块没到位。failures 为空数组即表示所有已检查项均通过。
+  const geometryBlank = (node) => {
+    const rect = node?.rect;
+    return rect ? { h: rect.height, w: rect.width } : null;
+  };
+  const diagnosticCommon = {
+    statePresent: Boolean(state),
+    classApplied: document.documentElement.classList.contains('codex-2007'),
+    titlebarVisible: Boolean(nodes.titlebar?.visible),
+    toolbarVisible: Boolean(nodes.toolbar?.visible),
+    leftHeaderVisible: Boolean(nodes.leftHeader?.visible),
+    leftProfileVisible: Boolean(nodes.leftProfile?.visible),
+    leftUserVisible: Boolean(nodes.leftUser?.visible),
+    statusbarVisible: Boolean(nodes.statusbar?.visible),
+    rightPanelVisible: Boolean(nodes.rightPanel?.visible),
+    toolbarActionCountOk: toolbarActions.length === 6,
+    nativeAppIntact,
+    authenticLevelIconsReady,
+    noHorizontalOverflow: document.documentElement.scrollWidth <= innerWidth + 2,
+    nativeWindowControlsReady,
+    titlebarHeightClamped: Boolean(nodes.titlebar?.visible && nodes.titlebar.rect.height >= 40 && nodes.titlebar.rect.height <= 42),
+    toolbarHeightExact: Boolean(nodes.toolbar?.visible && nodes.toolbar.rect.height === 54),
+    statusbarHeightExact: Boolean(nodes.statusbar?.visible && nodes.statusbar.rect.height === 32),
+  };
+  const diagnosticSurface = settingsSurface
+    ? { settingsMenuIntact, settingsThemeApplied, settingsChromeReady }
+    : (hasMainSurface
+      ? {
+          mainTitleVisible: Boolean(nodes.mainTitle?.visible),
+          composerChromeVisible: Boolean(nodes.composerChrome?.visible),
+          nativeMenuButtonsHidden: !nativeMenuButtonsVisible,
+          nativeActionControlsReady,
+          homeOrComposer: Boolean(homeSurfaceDetected || retroComposerControlsReady),
+          retroScrollbarReady,
+          sendVisualHitTarget,
+          homeWelcomeReady,
+          homeWelcomeAlignedWithSuggestions,
+          animatedStagesReady,
+          classicMessageActionsReady,
+          conversationTurnsContained,
+          mainTitleRounded,
+        }
+      : {});
+  const failures = Object.entries({ ...diagnosticCommon, ...diagnosticSurface })
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
   return {
     pass,
+    failures,
+    geometry: {
+      titlebar: geometryBlank(nodes.titlebar),
+      toolbar: geometryBlank(nodes.toolbar),
+      statusbar: geometryBlank(nodes.statusbar),
+      rightPanel: geometryBlank(nodes.rightPanel),
+    },
     version: state?.version ?? null,
     location: location.href,
     viewport: { width: innerWidth, height: innerHeight, dpr: devicePixelRatio },
@@ -1021,7 +1075,11 @@ async function applyUntilReady(session, bootstrap, timeoutMs = 60000, { preserve
   }
   throw new Error(`Codex native shell did not become theme-ready within ${timeoutMs}ms: ${JSON.stringify({
     applied: lastApplied,
-    verified: lastVerified,
+    verified: {
+      pass: lastVerified?.pass,
+      failures: lastVerified?.failures || [],
+      geometry: lastVerified?.geometry,
+    },
   })}`);
 }
 
@@ -1108,6 +1166,10 @@ async function watch(options, bootstrap) {
                 : false;
             })()`);
           } else {
+            const why = Array.isArray(verified?.failures) && verified.failures.length
+              ? verified.failures.join(', ')
+              : 'no-failures-emitted';
+            process.stderr.write(`[codex-2007-watch] re-applying skin; verify failures: ${why}\n`);
             await applyUntilReady(active.session, bootstrap);
           }
         }

@@ -42,6 +42,9 @@
     refreshSettingsTheme: null,
     homeAnchor: null,
     homeWelcomeTop: null,
+    reconcileWindowStart: 0,
+    reconcileTickCount: 0,
+    loopCooldownUntil: 0,
   };
   window[STATE_KEY] = state;
 
@@ -444,7 +447,6 @@
       delete node.dataset.qq2007HomeCard;
       delete node.dataset.qq2007HomeCardKind;
     }
-    for (const generated of main.querySelectorAll('.qq2007-home-card-badge, .qq2007-home-card-copy')) generated.remove();
     for (const nativeBody of main.querySelectorAll('[data-qq2007-home-native-card-body]')) delete nativeBody.dataset.qq2007HomeNativeCardBody;
     const homeCardPattern = /探索并理解代码|构建新功能|审查代码|修复问题/;
     const exactCandidates = [
@@ -519,16 +521,33 @@
       for (const nativeBody of Array.from(card.children)) nativeBody.dataset.qq2007HomeNativeCardBody = 'true';
       card.dataset.qq2007HomeCard = 'true';
       card.dataset.qq2007HomeCardKind = presentation.kind;
-      const badge = create('span', 'qq2007-home-card-badge');
-      badge.setAttribute('aria-hidden', 'true');
-      badge.appendChild(makeImage(presentation.asset || config.assets.toolNew, ''));
-      const copy = create('span', 'qq2007-home-card-copy');
-      copy.setAttribute('aria-hidden', 'true');
-      copy.appendChild(create('strong', '', presentation.title));
-      copy.appendChild(create('span', '', presentation.detail));
-      copy.appendChild(create('em', '', '双击开始安排'));
-      card.prepend(copy);
-      card.prepend(badge);
+      // 幂等：徽章/文案只在缺失或任务类型变化时重建。避免每轮 reconcile
+      // “先删后建”触发 MutationObserver 死循环导致闪烁。
+      const kind = presentation.kind;
+      let badge = card.querySelector(':scope > .qq2007-home-card-badge');
+      if (!badge || badge.dataset.homeKind !== kind) {
+        badge?.remove();
+        badge = create('span', 'qq2007-home-card-badge');
+        badge.dataset.homeKind = kind;
+        badge.setAttribute('aria-hidden', 'true');
+        badge.appendChild(makeImage(presentation.asset || config.assets.toolNew, ''));
+        card.prepend(badge);
+      }
+      let copy = card.querySelector(':scope > .qq2007-home-card-copy');
+      if (!copy || copy.dataset.homeKind !== kind) {
+        copy?.remove();
+        copy = create('span', 'qq2007-home-card-copy');
+        copy.dataset.homeKind = kind;
+        copy.setAttribute('aria-hidden', 'true');
+        copy.appendChild(create('strong', '', presentation.title));
+        copy.appendChild(create('span', '', presentation.detail));
+        copy.appendChild(create('em', '', '双击开始安排'));
+        card.prepend(copy);
+      }
+    }
+    // 清理不再挂在有效任务卡上的孤儿徽章/文案（稳态下为 0 次突变，不触发循环）。
+    for (const orphan of Array.from(main.querySelectorAll('.qq2007-home-card-badge, .qq2007-home-card-copy'))) {
+      if (!orphan.closest('[data-qq2007-home-card="true"]')) orphan.remove();
     }
   };
 
@@ -1049,11 +1068,16 @@
   const updateLevelIcons = (level, title) => {
     const parts = getQqLevelIconParts(level);
     for (const node of document.querySelectorAll('[data-qq-level-icons]')) {
-      node.replaceChildren(...parts.map((part) => {
-        const icon = makeImage(config.assets[part.asset], part.label, 'qq2007-level-icon');
-        icon.dataset.qqLevelAsset = part.asset.replace(/^level/, '').toLowerCase();
-        return icon;
-      }));
+      const expected = parts.map((part) => part.asset.replace(/^level/, '').toLowerCase()).join(',');
+      const existing = Array.from(node.children).map((child) => child.dataset.qqLevelAsset).join(',');
+      // 只在内容真正变化时重建，避免每次 replaceChildren 触发 observer 死循环。
+      if (existing !== expected) {
+        node.replaceChildren(...parts.map((part) => {
+          const icon = makeImage(config.assets[part.asset], part.label, 'qq2007-level-icon');
+          icon.dataset.qqLevelAsset = part.asset.replace(/^level/, '').toLowerCase();
+          return icon;
+        }));
+      }
       node.title = title;
     }
   };
@@ -1495,6 +1519,20 @@
     state.reconcileQueued = false;
     if (localStorage.getItem(DISABLED_KEY) === '1') return;
     if (hasNativeApprovalSurface()) return;
+    // 断环：reconcile 由 MutationObserver 驱动，监听的是整个 document（含我们
+    // 自己的改动）。若某次装饰非幂等产生突变，就会自我触发形成死循环。这里用
+    // 频率计数做兜底：1 秒内 reconcile 超过阈值即进入短冷却，杜绝持续 DOM 抖动。
+    const now = Date.now();
+    if (now < state.loopCooldownUntil) return;
+    if (now - state.reconcileWindowStart > 1000) {
+      state.reconcileWindowStart = now;
+      state.reconcileTickCount = 0;
+    }
+    state.reconcileTickCount += 1;
+    if (state.reconcileTickCount > 6) {
+      state.loopCooldownUntil = now + 1600;
+      return;
+    }
     if (isSettingsSurface()) {
       activateSettingsTheme();
       return;
