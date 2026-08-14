@@ -54,8 +54,18 @@ function parseArguments(argv) {
   return options;
 }
 
+// 判断目标 URL 是否为可接受的渲染器主页面。macOS 的 Codex 渲染器可能带
+// query（如 app://-/index.html?initialRoute=%2Favatar-overlay），因此先做
+// 全等匹配，失败再去掉 query 部分比较。
+function isAcceptedMainUrl(url) {
+  if (ACCEPTED_MAIN_URLS.has(url)) return true;
+  const queryIndex = url.indexOf('?');
+  if (queryIndex === -1) return false;
+  return ACCEPTED_MAIN_URLS.has(url.slice(0, queryIndex));
+}
+
 function validateTarget(target, port) {
-  if (target?.type !== 'page' || !ACCEPTED_MAIN_URLS.has(target.url)) return null;
+  if (target?.type !== 'page' || !isAcceptedMainUrl(target.url)) return null;
   let websocket;
   try {
     websocket = new URL(target.webSocketDebuggerUrl);
