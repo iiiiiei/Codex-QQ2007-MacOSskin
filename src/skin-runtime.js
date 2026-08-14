@@ -51,6 +51,7 @@
       reconcileCount: 0,
       recentSkinRemovals: [],
     },
+    mode: null,
   };
   window[STATE_KEY] = state;
 
@@ -1246,6 +1247,10 @@
     const total = Math.max(1, friendNames.size);
     const online = state.lastAgentState === 'online' ? Math.min(2, total) : 0;
     setText(document.querySelector('[data-qq-friend-count]'), `我的好友 (${online}/${total})`);
+    updateClock();
+  };
+
+  const updateClock = () => {
     const now = new Date();
     const clock = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
     for (const node of document.querySelectorAll('[data-qq-clock]')) {
@@ -1529,49 +1534,83 @@
     );
   };
 
+  const MODE_HOME = 'home';
+  const MODE_NORMAL = 'normal';
+  const MODE_SETTINGS = 'settings';
+
+  const detectMode = () => {
+    if (isSettingsSurface()) return MODE_SETTINGS;
+    // 审批弹层是瞬态，不切换模式，避免打断当前皮肤。
+    if (hasNativeApprovalSurface()) return state.mode || MODE_NORMAL;
+    return findComposer() ? MODE_NORMAL : MODE_HOME;
+  };
+
+  // 空首页渲染：一次性构建静态 overlay（fixed，脱离原生布局），之后完全不动。
+  // 原生“该构建什么+任务卡”从 overlay 中间区域透出，仍可点击（overlay 整体
+  // pointer-events:none，仅皮肤自身按钮区域 pointer-events:auto）。
+  const renderHome = () => {
+    ensureOverlayChrome();
+    state.debug.layoutMode = MODE_HOME;
+  };
+
+  // 正常会话渲染：移除空首页 overlay，走既有布局 + 装饰（这部分逻辑已稳定）。
+  const renderNormal = () => {
+    byId('qq2007-overlay')?.remove();
+    byId('qq2007-toast')?.remove();
+    ensureLayout();
+    decorateHomeSurface();
+    decorateMessageContent();
+    renameTextNodes();
+    renameAttributes();
+    state.debug.layoutMode = MODE_NORMAL;
+  };
+
+  const applyMode = (mode) => {
+    if (mode === state.mode) return;
+    if (state.mode === MODE_HOME) byId('qq2007-overlay')?.remove();
+    state.mode = mode;
+    if (mode === MODE_HOME) renderHome();
+    else if (mode === MODE_NORMAL) renderNormal();
+    else activateSettingsTheme();
+  };
+
+  // 动态内容更新：只改已存在节点的文本，绝不新增/删除/重建节点。
+  // 这样不会触发模式变化（observer 只看结构），也就不会造成视觉抖动。
+  const refreshDynamicText = () => {
+    if (state.mode === MODE_HOME) {
+      updateAgentState();
+      updateBalance();
+      updateTokenLevel();
+      updateClock();
+      return;
+    }
+    if (state.mode === MODE_SETTINGS) return;
+    updateAgentState();
+    updateBalance();
+    updateTokenLevel();
+    updateDynamicContent();
+  };
+
   const reconcile = () => {
     state.reconcileQueued = false;
     if (localStorage.getItem(DISABLED_KEY) === '1') return;
     if (hasNativeApprovalSurface()) return;
-    // 断环：reconcile 由 MutationObserver 驱动，监听的是整个 document（含我们
-    // 自己的改动）。若某次装饰非幂等产生突变，就会自我触发形成死循环。这里用
-    // 频率计数做兜底：1 秒内 reconcile 超过阈值即进入短冷却，杜绝持续 DOM 抖动。
-    const now = Date.now();
-    if (now < state.loopCooldownUntil) return;
-    if (now - state.reconcileWindowStart > 1000) {
-      state.reconcileWindowStart = now;
-      state.reconcileTickCount = 0;
-    }
-    state.reconcileTickCount += 1;
-    if (state.reconcileTickCount > 6) {
-      state.loopCooldownUntil = now + 1600;
+    const mode = detectMode();
+    if (mode !== state.mode) {
+      applyMode(mode);
       return;
     }
-    if (isSettingsSurface()) {
-      activateSettingsTheme();
-      return;
-    }
-    if (state.settingsPaused) {
-      state.settingsPaused = false;
-      clearSettingsDecorations();
-      document.documentElement.classList.add('codex-2007');
-    }
-    ensureLayout();
-    // 空首页（无 composer）走 fixed 覆盖层，皮肤不插原生布局；此时跳过所有会改动
-    // 原生树的装饰（任务卡/消息操作/导航注入/文本重命名），只维护 overlay 与文本，
-    // 避免皮肤被 React 清掉又重建。
-    const emptyHome = !findComposer();
-    state.debug.reconcileCount += 1;
-    if (!emptyHome) {
+    // 模式未变化：正常会话需要持续装饰新内容（新消息操作图标、代码语言等）。
+    if (mode === MODE_NORMAL) {
+      ensureLayout();
       decorateHomeSurface();
       decorateMessageContent();
       renameTextNodes();
       renameAttributes();
+      refreshDynamicText();
+    } else if (mode === MODE_SETTINGS) {
+      activateSettingsTheme();
     }
-    updateBalance();
-    updateTokenLevel();
-    updateAgentState();
-    updateDynamicContent();
   };
   const queueReconcile = () => {
     if (hasNativeApprovalSurface()) return;
@@ -1656,24 +1695,46 @@
   document.documentElement.dataset.qq2007Platform = qqPlatform;
   const settingsAtStartup = isSettingsSurface();
   document.documentElement.classList.add('codex-2007');
-  if (settingsAtStartup) activateSettingsTheme();
-  const initialLayoutReady = settingsAtStartup || ensureLayout();
-  if (!settingsAtStartup) {
-    renameTextNodes();
-    renameAttributes();
-    updateBalance();
-    updateTokenLevel();
-    updateAgentState();
-    updateDynamicContent();
-  }
-  state.observer = new MutationObserver(queueReconcile);
-  state.observer.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-    attributes: true,
-    attributeFilter: ['aria-label', 'title', 'aria-current', 'data-active'],
+  // 模式驱动初始化：根据当前是空首页 / 正常会话 / 设置页，构建对应的皮肤。
+  // 空首页只构建一次静态 overlay，后续由 observer 做模式切换，绝不反复重建。
+  state.mode = settingsAtStartup ? MODE_SETTINGS : detectMode();
+  if (state.mode === MODE_SETTINGS) activateSettingsTheme();
+  else if (state.mode === MODE_HOME) renderHome();
+  else renderNormal();
+  const initialLayoutReady = state.mode === MODE_SETTINGS
+    || (state.mode === MODE_HOME ? Boolean(byId('qq2007-overlay'))
+      : Boolean(byId('qq2007-window-title') && byId('qq2007-toolbar') && byId('qq2007-right-panel') && byId('qq2007-statusbar')));
+  // 动态文本更新统一走 refreshDynamicText（只改文本，不重建节点）。
+  if (!settingsAtStartup) refreshDynamicText();
+  // 空首页模式下不监听属性/文本变化（皮肤是静态的，只需检测“是否进入正常会话”）。
+  // 正常会话/设置页才需要监听属性变化以响应 UI 状态。
+  let homeOnlyObserver = state.mode === MODE_HOME;
+  const observeDom = (observerInstance) => {
+    observerInstance.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['aria-label', 'title', 'aria-current', 'data-active'],
+    });
+  };
+  state.observer = new MutationObserver((mutations, observerInstance) => {
+    if (homeOnlyObserver) {
+      // 空首页：只做模式切换检查，绝不重建 overlay。
+      const next = detectMode();
+      if (next !== MODE_HOME) {
+        homeOnlyObserver = false;
+        applyMode(next);
+        observerInstance.disconnect();
+        observeDom(observerInstance);
+        if (next === MODE_NORMAL) refreshDynamicText();
+      }
+      return;
+    }
+    // 正常会话 / 设置页：保留原有 reconcile 驱动。
+    queueReconcile();
   });
+  observeDom(state.observer);
   document.addEventListener('visibilitychange', updateAgentState);
   window.addEventListener('online', updateAgentState);
   window.addEventListener('offline', updateAgentState);
@@ -1689,9 +1750,7 @@
       updateAgentState();
       return;
     }
-    updateAgentState();
-    updateBalance();
-    updateDynamicContent();
+    refreshDynamicText();
   }, 1000);
   state.timers.add(interval);
   setTimer(() => showToast('好友上线', 'Codex 2007 视觉层已启用'), 500);

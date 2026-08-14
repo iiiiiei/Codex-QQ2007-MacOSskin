@@ -294,8 +294,10 @@ const verifyExpression = `(() => {
   };
   const state = window.__CODEX_2007_STATE__;
   const composer = document.querySelector('.composer-surface-chrome');
-  // 空首页（无对话）没有 main.main-surface 与输入框，皮肤仍可渲染外框。
-  const hasMainSurface = Boolean(document.querySelector('main.main-surface'));
+  // 空首页判定与运行时一致：没有 composer（输入区）即为空首页。空首页皮肤渲染在
+  // #qq2007-overlay 固定覆盖层上，不要求 main-surface 与输入框相关控件。
+  const hasMainSurface = Boolean(composer);
+  const homeOverlayPresent = Boolean(document.getElementById('qq2007-overlay'));
   const nativeProfileTrigger = document.querySelector('[data-qq2007-native-profile-trigger="true"]');
   const nativeModelTrigger = document.querySelector('[data-qq2007-native-model-trigger="true"]');
   const nativeSendTrigger = document.querySelector('[data-qq2007-native-send-trigger="true"]');
@@ -702,11 +704,13 @@ const verifyExpression = `(() => {
       && rectangle.right <= conversationRect.right + 2
       && rectangle.width <= conversationRect.width + 4;
   });
-  // 空首页（无对话）验收：只要求皮肤外框（标题栏/工具栏/左侧头像/右侧好友栏/
-  // 状态栏）渲染、原生侧栏仍在，不要求会话区与输入框相关控件。
+  // 空首页（无对话）验收：皮肤渲染在 #qq2007-overlay 固定覆盖层上，只要求外框
+  // （标题栏/工具栏/左侧头像/右侧好友栏/状态栏）存在且可见，原生侧栏仍在即可。
+  // 覆盖层自身 pointer-events:none，不影响原生“该构建什么+任务卡”的交互。
   const emptyHomeReady = Boolean(
     document.documentElement.classList.contains('codex-2007')
     && state
+    && homeOverlayPresent
     && nodes.titlebar?.visible
     && nodes.toolbar?.visible
     && nodes.leftHeader?.visible

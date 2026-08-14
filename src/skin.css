@@ -1927,7 +1927,9 @@ html.codex-2007 *::-webkit-scrollbar-corner {
   }
 }
 
-/* 空首页覆盖层：浮在原生内容之上，不参与原生布局，避免重排导致闪烁。 */
+/* 空首页覆盖层：浮在原生内容之上，不参与原生布局，避免重排导致闪烁。
+   中间区域留空（pointer-events:none 透传），原生“该构建什么+任务卡”仍可点击；
+   仅皮肤自身的可交互控件恢复 pointer-events:auto。 */
 #qq2007-overlay {
   overflow: hidden;
   pointer-events: none;
@@ -1969,4 +1971,11 @@ html.codex-2007 *::-webkit-scrollbar-corner {
   left: 0;
   position: absolute;
   right: 0;
+}
+/* overlay 内的按钮/可点控件恢复交互（overlay 自身 pointer-events:none）。 */
+#qq2007-overlay button,
+#qq2007-overlay [role="button"],
+#qq2007-overlay .qq2007-left-user,
+#qq2007-overlay .qq2007-left-search {
+  pointer-events: auto;
 }
