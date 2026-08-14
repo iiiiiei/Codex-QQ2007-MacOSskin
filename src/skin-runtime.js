@@ -1225,7 +1225,9 @@
   const findLayout = () => {
     const rootHost = document.getElementById('root');
     const aside = document.querySelector('aside.app-shell-left-panel') || document.querySelector('aside');
-    const main = document.querySelector('main.main-surface') || document.querySelector('main');
+    // 只把 main.main-surface 视为真实会话主区（与验收的 hasMainSurface 一致）。
+    // 空首页普通 <main> 不算，从而走空首页外框渲染而不会误要求 main-title/composer。
+    const main = document.querySelector('main.main-surface');
     // 空首页（无对话）可能没有 main.main-surface；此时仍可基于 #root + 侧栏
     // 构建皮肤外框，中间会话区与输入框留空。
     if (!rootHost || !aside) return null;
