@@ -1060,9 +1060,14 @@ async function applyUntilReady(session, bootstrap, timeoutMs = 60000, { preserve
     attempts += 1;
     if (reapplyBootstrap) lastApplied = await session.evaluate(bootstrap);
     lastVerified = await session.evaluate(verifyExpression);
-    if (lastApplied?.pass && lastVerified?.pass && lastVerified?.nativeAppIntact) {
+    // 就绪以 verify 为准：verify 直接检查渲染后的真实 DOM（皮肤节点可见、宽高正确、
+    // 原生结构完整）。bootstrap 返回的 applied.pass 只是幂等标志，空首页时
+    // ensureLayout 会因“没有输入框”而判为 native-shell-not-ready，与 verify 的
+    // emptyHomeReady 判据不一致，若强制要求它会误报超时。verify 通过即证明皮肤已注入。
+    if (lastVerified?.pass && lastVerified?.nativeAppIntact) {
       return {
-        ...lastApplied,
+        ...(lastApplied || {}),
+        pass: lastVerified.pass,
         attempts,
         readyAfterMs: Date.now() - startedAt,
       };
