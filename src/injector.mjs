@@ -96,7 +96,12 @@ async function discoverTarget(port) {
     if (!response.ok) throw new Error(`CDP discovery returned HTTP ${response.status}`);
     const targets = await response.json();
     if (!Array.isArray(targets)) throw new Error('CDP discovery payload is not an array');
-    const verified = targets.map((target) => validateTarget(target, port)).find(Boolean);
+    const verified = targets.map((target) => validateTarget(target, port)).filter(Boolean)
+      // macOS 可能同时暴露带 query 的辅助页（如头像 overlay）与主界面页。
+      // 优先选择 URL 无 query 的主界面目标，避免对辅助页做皮肤注入与 DOM 校验。
+      .sort((a, b) => (
+        (ACCEPTED_MAIN_URLS.has(a.url) ? 0 : 1) - (ACCEPTED_MAIN_URLS.has(b.url) ? 0 : 1)
+      ))[0];
     if (!verified) throw new Error(`No verified Codex renderer on 127.0.0.1:${port}`);
     return verified;
   } finally {
