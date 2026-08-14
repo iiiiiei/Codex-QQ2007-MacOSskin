@@ -1926,3 +1926,47 @@ html.codex-2007 *::-webkit-scrollbar-corner {
     transition: none;
   }
 }
+
+/* 空首页覆盖层：浮在原生内容之上，不参与原生布局，避免重排导致闪烁。 */
+#qq2007-overlay {
+  overflow: hidden;
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+}
+#qq2007-overlay #qq2007-window-title {
+  inset: 0 0 auto 0;
+  height: 42px;
+}
+#qq2007-overlay #qq2007-toolbar {
+  height: 54px;
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 42px;
+}
+#qq2007-overlay #qq2007-left-header {
+  left: 8px;
+  position: absolute;
+  top: 108px;
+}
+#qq2007-overlay #qq2007-left-profile {
+  left: 8px;
+  position: absolute;
+  top: 160px;
+}
+#qq2007-overlay #qq2007-right-panel {
+  bottom: 32px;
+  position: absolute;
+  right: 0;
+  top: 108px;
+  width: 260px;
+}
+#qq2007-overlay #qq2007-statusbar {
+  bottom: 0;
+  height: 32px;
+  left: 0;
+  position: absolute;
+  right: 0;
+}

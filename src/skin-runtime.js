@@ -1255,7 +1255,7 @@
   };
 
   const removeNormalThemeArtifacts = () => {
-    for (const id of ['qq2007-window-title', 'qq2007-toolbar', 'qq2007-left-header', 'qq2007-left-profile', 'qq2007-main-title', 'qq2007-right-panel', 'qq2007-composer-chrome', 'qq2007-statusbar', 'qq2007-toast', 'qq2007-left-chat-shortcut', 'qq2007-home-welcome']) byId(id)?.remove();
+    for (const id of ['qq2007-window-title', 'qq2007-toolbar', 'qq2007-left-header', 'qq2007-left-profile', 'qq2007-main-title', 'qq2007-right-panel', 'qq2007-composer-chrome', 'qq2007-statusbar', 'qq2007-toast', 'qq2007-left-chat-shortcut', 'qq2007-home-welcome', 'qq2007-overlay']) byId(id)?.remove();
     for (const node of document.querySelectorAll('[data-qq2007-synthetic-topbar="true"]')) node.remove();
     for (const node of document.querySelectorAll('.qq2007-native-nav-icon, .qq2007-folder-icon, .qq2007-home-card-badge, .qq2007-home-card-copy, .qq2007-message-action-icon, .qq2007-message-action-label')) node.remove();
     for (const node of document.querySelectorAll('[data-qq2007-shell-host], [data-qq2007-workspace-host], [data-qq2007-topbar-host], [data-qq2007-nav], [data-qq2007-native-nav-paint-host], [data-qq2007-native-nav-glyph], [data-qq2007-folder-row], [data-qq2007-section-heading], [data-qq2007-native-aside-header], [data-qq2007-native-search], [data-qq2007-native-profile-footer], [data-qq2007-native-profile-host], [data-qq2007-native-profile-paint-host], [data-qq2007-native-profile-trigger], [data-qq2007-native-model-trigger], [data-qq2007-native-send-trigger], [data-qq2007-home-suggestions], [data-qq2007-home-prompt], [data-qq2007-home-card], [data-qq2007-home-native-card-body], [data-qq2007-message-action], [data-qq2007-message-actions], [data-qq2007-message-time], [data-qq2007-message-native-icon], pre[data-qq2007-code-language]')) {
@@ -1392,9 +1392,42 @@
     activateSettingsTheme();
     return true;
   };
+  const ensureOverlayChrome = () => {
+    // 空首页覆盖层：挂在 document.body（#root 之外），position: fixed 浮在原生
+    // 内容之上，pointer-events: none 让下方原生控件仍可点击。只在缺失时创建，
+    // 避免 observer 触发重复重建导致闪烁。
+    let overlay = byId('qq2007-overlay');
+    if (!overlay) {
+      overlay = create('div');
+      overlay.id = 'qq2007-overlay';
+      (document.body || document.documentElement).appendChild(overlay);
+    }
+    const ensure = (id, maker) => {
+      if (!byId(id)) overlay.appendChild(maker());
+    };
+    ensure('qq2007-window-title', makeWindowTitle);
+    ensure('qq2007-toolbar', makeToolbar);
+    ensure('qq2007-left-header', makeLeftHeader);
+    ensure('qq2007-left-profile', makeLeftProfile);
+    ensure('qq2007-right-panel', makeRightPanel);
+    ensure('qq2007-statusbar', makeStatusBar);
+    if (!byId('qq2007-toast')) (document.body || document.documentElement).appendChild(makeToast());
+    return Boolean(
+      byId('qq2007-window-title')
+      && byId('qq2007-toolbar')
+      && byId('qq2007-left-header')
+      && byId('qq2007-left-profile')
+      && byId('qq2007-right-panel')
+      && byId('qq2007-statusbar')
+      && byId('qq2007-toast')
+    );
+  };
   const ensureLayout = () => {
     const layout = findLayout();
     if (!layout) return false;
+    // 空首页（无对话）：不向原生布局插入元素，改用固定定位覆盖层浮在内容之上，
+    // 从根因上避免原生重排导致的闪烁。原生树保持不动。
+    if (!layout.hasRealMain) return ensureOverlayChrome();
     layout.root.dataset.qq2007ShellHost = 'true';
     layout.workspace.dataset.qq2007WorkspaceHost = 'true';
     // 空首页没有原生 topbar，创建一个合成标题栏宿主，避免皮肤无处挂载。
@@ -1496,7 +1529,7 @@
     for (const id of [
       'qq2007-window-title', 'qq2007-toolbar', 'qq2007-left-header', 'qq2007-left-profile', 'qq2007-main-title',
       'qq2007-right-panel', 'qq2007-composer-chrome', 'qq2007-statusbar', 'qq2007-toast',
-      'qq2007-left-chat-shortcut', 'qq2007-home-welcome', STYLE_ID,
+      'qq2007-left-chat-shortcut', 'qq2007-home-welcome', 'qq2007-overlay', STYLE_ID,
     ]) byId(id)?.remove();
     for (const node of document.querySelectorAll('[data-qq2007-synthetic-topbar="true"]')) node.remove();
     for (const node of document.querySelectorAll('.qq2007-native-nav-icon, .qq2007-folder-icon, .qq2007-home-card-badge, .qq2007-home-card-copy')) node.remove();
