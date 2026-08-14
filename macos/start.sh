@@ -158,5 +158,5 @@ qq_write_state_raw "$STATE_JSON"
 trap - ERR INT TERM
 
 qq_log "Codex 2007 已启动并通过验证。"
-qq_log "QQ 等级由本机累计 Token 统计自动计算；主题接口仅监听 127.0.0.1:$PORT。"
+qq_log "QQ 等级由本机累计 Token 统计自动计算；主题接口仅监听 127.0.0.1:${PORT:-}。"
 exit 0
